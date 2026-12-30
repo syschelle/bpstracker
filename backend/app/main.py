@@ -14,7 +14,7 @@ from .models import User, UserRole
 from .poller import Poller
 from .kindle_display import kindle_display_service
 from .notification_service import notification_monitor
-from .routers import auth, backups, current_values, devices, install, kindle, maintenance, measurements, settings as settings_router, users
+from .routers import annual, auth, backups, current_values, devices, install, kindle, maintenance, measurements, settings as settings_router, users
 from .security import delete_recovery_codes
 from .version import __version__
 
@@ -283,6 +283,7 @@ app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(devices.router)
 app.include_router(measurements.router)
+app.include_router(annual.router)
 app.include_router(settings_router.router)
 app.include_router(kindle.router)
 app.include_router(maintenance.router)

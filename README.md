@@ -2079,3 +2079,18 @@ v0.9.73 adds an optional **Pushover Device** field to notification settings. Set
 ### v0.9.72 Notifications and monitoring
 
 v0.9.72 adds optional Pushover or Gotify notifications. The backend watchdog detects stale measurement collection, sends one alert per outage and can send a recovery message when measurements resume. An optional daily report summarizes PV generation, grid import, grid export and calculated PV self-consumption at a configurable time using the configured UI timezone. Notification secrets are encrypted at rest. A complete host or container outage still requires an external uptime monitor because an offline system cannot send its own alert.
+
+### v0.9.78 Optional Proxmox LXC deployment and first-boot key setup
+
+v0.9.78 adds an optional Proxmox VE deployment helper under `proxmox/`. `proxmox/create-lxc.sh` can create an unprivileged Debian 12 LXC or prepare a reusable Proxmox template. The LXC installs Docker/Compose and exposes a temporary HTTPS first-boot wizard on port 8443. A root-only per-LXC one-time setup code prevents another LAN client from claiming the initial setup; it is deleted after successful setup.
+
+For a new installation the wizard collects pointer movement/timing as supplemental entropy and mixes it with browser `crypto.getRandomValues()` before SHA-256 to produce a 64-character hexadecimal `SECRET_KEY`. The generated key is shown once and setup cannot continue until the operator confirms it has been stored safely. A second mode accepts an existing `SECRET_KEY` twice with a minimum length of 32 characters; use this for migrations so encrypted secrets from an existing `.bpsenc` backup remain decryptable. The normal BPSTracker Backup/Restore web interface remains the only application-backup restore workflow.
+
+The wizard creates `/opt/bpstracker/.env` as `root:root` mode `0600`, generates a separate PostgreSQL password, starts the matching BPSTracker release and disables itself after the backend becomes healthy. The Proxmox path is optional and does not change existing Docker/GHCR deployments. See `proxmox/README.md`.
+
+
+### v0.9.79 Annual energy overview and dated tariffs
+
+A separate **Annual overview** entry in the hamburger menu shows one row per year with total consumption, solar generation, grid electricity costs and solar self-consumption savings. The current year updates live. BPSTracker stores immutable year-end snapshots in `annual_energy_summary`. A provisional snapshot is captured on December 31 (with a final-minute maintenance trigger in the configured UI timezone), then finalized after the UTC daily energy period ends on January 1. Missed year-ends are recovered from persistent daily aggregates on the next maintenance cycle. Authorized administrators may explicitly recalculate a past year; authenticated users can export CSV.
+
+Electricity costs include grid import at the **dated tariff** plus the optional monthly base fee. Savings equal self-consumed PV energy multiplied by the applicable day's price. Administrators may manage tariff periods on the Annual overview page; future changes to the price or base fee in Finance settings automatically append a new period effective the next UTC day. Earlier periods without a known tariff are flagged as **estimated**. Mixed historical currencies, feed-in compensation and grid tariffs beyond these fields are not accounted for. The year uses the application's existing UTC daily energy buckets (not local-midnight buckets), and missing measurement days can make annual figures incomplete. Existing closed-year snapshots do not change automatically after tariff edits; use Recalculate.

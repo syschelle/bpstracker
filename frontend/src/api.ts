@@ -1,4 +1,4 @@
-import type { AirSensorCurrent, AirSensorSettings, CurrentValuesApiSettings, Device, OrtnetzSettings, OrtnetzStatus, FinanceSettings, KindleDisplaySettings, Language, LoginSecuritySettings, LoginSecurityUpdate, ClientIpDiagnostic, Measurement, NotificationSettings, HistorySeries, HistoryTotals, PublicDashboardSettings, RetentionSettings, ResetValuesResponse, SimulationSettings, Summary, UiSettings, User } from './types';
+import type { AirSensorCurrent, AirSensorSettings, CurrentValuesApiSettings, Device, OrtnetzSettings, OrtnetzStatus, FinanceSettings, KindleDisplaySettings, Language, LoginSecuritySettings, LoginSecurityUpdate, ClientIpDiagnostic, Measurement, NotificationSettings, HistorySeries, HistoryTotals, AnnualEnergyRow, AnnualTariffPeriod, PublicDashboardSettings, RetentionSettings, ResetValuesResponse, SimulationSettings, Summary, UiSettings, User } from './types';
 
 type RuntimeConfig = {
   API_BASE_URL?: string;
@@ -191,6 +191,12 @@ export const api = {
   publicSummary: () => request<Summary>('/api/measurements/public/summary'),
   publicAirSensorCurrent: () => request<AirSensorCurrent>('/api/settings/public/air-sensor/current'),
   currentValues: () => request<Record<string, unknown>>('/api/current-values'),
+  annualOverview: () => request<AnnualEnergyRow[]>('/api/annual'),
+  recalculateAnnual: (year: number) => request<AnnualEnergyRow>(`/api/annual/${year}/recalculate`, { method: 'POST' }),
+  annualTariffs: () => request<AnnualTariffPeriod[]>('/api/annual/tariffs'),
+  saveAnnualTariff: (date: string, rate: number, monthlyFee: number) => request<AnnualTariffPeriod>(`/api/annual/tariffs/${encodeURIComponent(date)}`, { method: 'PUT', body: JSON.stringify({ price_per_kwh: rate, monthly_base_fee: monthlyFee }) }),
+  deleteAnnualTariff: (date: string) => request<{ ok: boolean }>(`/api/annual/tariffs/${encodeURIComponent(date)}`, { method: 'DELETE' }),
+  exportAnnualCsv: () => download('/api/annual/export.csv'),
   history: (hours: number) => request<Measurement[]>(`/api/measurements/history?${historyQuery(hours)}`),
   historyTotals: (hours: number) => request<HistoryTotals>(`/api/measurements/history/totals?${historyQuery(hours)}`),
   historySeries: (hours: number) => request<HistorySeries>(`/api/measurements/history/series?${historyQuery(hours)}`),

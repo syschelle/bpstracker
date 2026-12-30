@@ -1,4 +1,4 @@
-# Testing – BPSTracker v0.9.77
+# Testing – BPSTracker v0.9.78
 
 ## v0.9.77 protected SECRET_KEY rotation and update safety
 
@@ -143,3 +143,27 @@ Avoid resetting or manually editing the production database during performance t
 - Enable stale-measurement monitoring, stop fresh measurements beyond the threshold and verify one alert is sent; resume measurements and verify one recovery message.
 - Enable the daily report and verify generation, grid import, grid export and PV self-consumption are sent once per local calendar day at/after the configured time.
 - Verify the monitoring task survives transient notification delivery errors without terminating the backend.
+
+## v0.9.78 Proxmox first-boot coverage
+
+- Run `bash -n proxmox/create-lxc.sh proxmox/install-firstboot.sh` and `python -m py_compile proxmox/first_boot.py`.
+- Verify the Proxmox path remains optional and no normal Compose deployment depends on files under `proxmox/`.
+- Verify the first-boot service uses HTTPS, requires the per-LXC one-time setup code, deletes that code after success, and is disabled after a successful setup.
+- Verify browser entropy generation requires pointer movement, also uses `crypto.getRandomValues()`, produces a 64-character hexadecimal key, displays it for backup and requires explicit confirmation before install.
+- Verify manual migration mode rejects values shorter than 32 characters and requires matching entries.
+- Verify the wizard writes `.env` as root-owned mode `0600`, generates a separate PostgreSQL password and waits for a healthy backend.
+- Verify an existing `.bpsenc` backup is restored through the normal BPSTracker web UI and that migration documentation requires the old `SECRET_KEY`.
+- On a Proxmox VE test host, create both a direct LXC and a reusable template clone, verify the clone generates its own TLS certificate, then complete first boot and open BPSTracker on port 5173.
+
+### v0.9.79 annual overview
+- Check the separate hamburger-menu annual overview as viewer and admin in DE/EN.
+- Verify only admins can POST /api/annual/{year}/recalculate, and that future/current years fail.
+- Verify current year values update and completed years are stable; export CSV.
+- Simulate 31 Dec 23:59 UTC and Jan 1 rollover, ensure one provisional and then finalized row.
+- Verify missing daily summaries and altered electricity prices are disclosed to users.
+
+- Create two dated tariff records with different prices and fees; verify daily imports and PV savings are priced using the correct effective period.
+- Verify Finance settings price changes add the successor tariff effective the next UTC day.
+- Confirm price estimation indicator and measured-day count are shown for missing historical tariff periods/days.
+- Check the optional monthly electricity base fee contributes to annual costs but not PV savings.
+- Check resetting all measured values clears annual snapshots, but keeps configured tariff periods.

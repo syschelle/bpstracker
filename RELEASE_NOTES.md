@@ -1,3 +1,30 @@
+## v0.9.79 — Annual energy overview and dated tariffs
+
+- Separate Annual overview page in the hamburger menu (German and English), showing yearly total consumption, solar generation, electricity costs and solar savings.
+- Persistent annual snapshots with December 31 provisional creation, January 1 closure and catch-up from existing daily aggregates.
+- Automatic dated tariff records for Finance price/base-fee changes, manual tariff history management and optional monthly base fee.
+- Authenticated CSV download, measured-day indicators and estimated-price warnings.
+- Admin-only recalculation of historic years; closed snapshots remain unchanged unless recalculated.
+- Four isolated regression tests for totals, fees, tariffs and idempotent closing.
+
+# BPSTracker v0.9.78
+
+## Added
+
+- Added an optional Proxmox VE deployment path for BPSTracker using an unprivileged Debian 12 LXC with Docker Engine and Docker Compose.
+- Added `proxmox/create-lxc.sh` to create either a running BPSTracker LXC or a reusable Proxmox template.
+- Added a temporary HTTPS first-boot wizard on port `8443`. It requires a per-LXC one-time setup code and is disabled after setup succeeds.
+- The wizard can create a new `SECRET_KEY` from browser `crypto.getRandomValues()` mixed with mouse/pointer movement timing, or accept an existing `SECRET_KEY` for migrations.
+- Generated keys are 64 hexadecimal characters and must be explicitly saved before installation can continue. Manually entered keys must be at least 32 characters and are entered twice.
+- The wizard creates a separate random PostgreSQL password, writes `/opt/bpstracker/.env` as `root:root` mode `0600`, downloads the matching release deployment files, starts BPSTracker and waits for a healthy backend.
+- Existing `.bpsenc` backups continue to be restored through the normal BPSTracker web interface. For migrations, the old system's `SECRET_KEY` must be supplied during first boot so encrypted application secrets remain decryptable.
+
+## Notes
+
+- Proxmox support is optional; existing Docker/GHCR deployment paths are unchanged.
+- The first-boot wizard uses a self-signed TLS certificate generated inside each LXC/clone. Do not expose the setup port to the public internet.
+- Docker inside LXC uses nested containerization (`nesting=1,keyctl=1`). Review Proxmox guidance for the host/storage combination before production use.
+
 # BPSTracker v0.9.77
 
 ## Added

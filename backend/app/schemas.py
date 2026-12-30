@@ -138,6 +138,7 @@ class MeasurementRead(BaseModel):
 
 class FinanceSettings(BaseModel):
     kwh_price_eur: float = Field(default=0.30, ge=0, le=10)
+    monthly_base_fee_eur: float = Field(default=0.0, ge=0, le=10000)
     investment_cost_eur: float = Field(default=0.0, ge=0, le=1_000_000)
     battery_analysis_enabled: bool = False
     battery_cost_eur: float = Field(default=0.0, ge=0, le=1_000_000)

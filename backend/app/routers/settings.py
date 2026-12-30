@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from urllib.parse import quote_plus
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import logging
@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..database import get_db
-from ..models import AppSetting, AuditLog, User
+from ..models import AppSetting, AuditLog, ElectricityTariffPeriod, User
 from ..schemas import AirSensorCurrent, AirSensorSettings, CurrentValuesApiSettings, OrtnetzSettings, OrtnetzStatus, PublicDashboardSettings, FinanceSettings, KindleDisplaySettings, NotificationSettings, NotificationTestResponse, LoginSecuritySettings, LoginSecurityUpdate, ClientIpDiagnostic, RetentionSettings, SimulationSettings, UiSettings
 from ..network_security import OutboundHostError, lan_http_url, normalize_outbound_http_host, resolve_lan_http_target
 from ..security import decrypt_secret, encrypt_secret, get_current_user, require_admin
@@ -166,6 +166,7 @@ def _normalize_finance_value(value: dict | None) -> FinanceSettings:
         currency_code = DEFAULT_CURRENCY_CODE
     return FinanceSettings(
         kwh_price_eur=float(value.get('kwh_price_eur', DEFAULT_KWH_PRICE_EUR) or 0.0),
+        monthly_base_fee_eur=float(value.get('monthly_base_fee_eur', 0.0) or 0.0),
         investment_cost_eur=float(value.get('investment_cost_eur', DEFAULT_INVESTMENT_COST_EUR) or 0.0),
         battery_analysis_enabled=bool(value.get('battery_analysis_enabled', False)),
         battery_cost_eur=float(value.get('battery_cost_eur', 0.0) or 0.0),
@@ -727,6 +728,27 @@ def update_finance_settings(
     row = db.get(AppSetting, FINANCE_SETTINGS_KEY)
     normalized = _normalize_finance_value(payload.model_dump())
     value = normalized.model_dump()
+    previous = _normalize_finance_value(row.value if row else None)
+    tariff_changed = (previous.kwh_price_eur != normalized.kwh_price_eur or
+                      previous.monthly_base_fee_eur != normalized.monthly_base_fee_eur)
+    if tariff_changed:
+        today = datetime.now(timezone.utc).date()
+        # Preserve the old rate from the change day onward; the new rate is
+        # effective the following UTC day (existing readings stay attributable).
+        existing_period = db.query(ElectricityTariffPeriod).first()
+        if existing_period is None:
+            db.add(ElectricityTariffPeriod(
+                effective_date=today,
+                price_per_kwh=previous.kwh_price_eur,
+                monthly_base_fee=previous.monthly_base_fee_eur,
+            ))
+        effective = today + timedelta(days=1)
+        successor = db.get(ElectricityTariffPeriod, effective)
+        if successor is None:
+            successor = ElectricityTariffPeriod(effective_date=effective)
+            db.add(successor)
+        successor.price_per_kwh = normalized.kwh_price_eur
+        successor.monthly_base_fee = normalized.monthly_base_fee_eur
     if row is None:
         row = AppSetting(key=FINANCE_SETTINGS_KEY, value=value)
         db.add(row)

@@ -153,6 +153,33 @@ class DailyEnergySummary(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
+class ElectricityTariffPeriod(Base):
+    __tablename__ = 'electricity_tariff_periods'
+
+    effective_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    price_per_kwh: Mapped[float] = mapped_column(Float, nullable=False)
+    monthly_base_fee: Mapped[float] = mapped_column(Float, default=0.0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AnnualEnergySummary(Base):
+    __tablename__ = 'annual_energy_summary'
+
+    year: Mapped[int] = mapped_column(Integer, primary_key=True)
+    imported_kwh: Mapped[float] = mapped_column(Float, default=0.0)
+    exported_kwh: Mapped[float] = mapped_column(Float, default=0.0)
+    solar_kwh: Mapped[float] = mapped_column(Float, default=0.0)
+    consumption_kwh: Mapped[float] = mapped_column(Float, default=0.0)
+    electricity_cost: Mapped[float] = mapped_column(Float, default=0.0)
+    solar_savings: Mapped[float] = mapped_column(Float, default=0.0)
+    price_per_kwh: Mapped[float] = mapped_column(Float, default=0.0)
+    currency_code: Mapped[str] = mapped_column(String(3), default='EUR')
+    covered_days: Mapped[int] = mapped_column(Integer, default=0)
+    pricing_estimated: Mapped[bool] = mapped_column(Boolean, default=True)
+    finalized: Mapped[bool] = mapped_column(Boolean, default=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
 class AuditLog(Base):
     __tablename__ = 'audit_log'
 

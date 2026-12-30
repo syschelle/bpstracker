@@ -5,7 +5,7 @@ umask 077
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-DEFAULT_IMAGE_TAG="v0.9.77"
+DEFAULT_IMAGE_TAG="v0.9.79"
 IMAGE_TAG="${BPSTRACKER_IMAGE_TAG:-$DEFAULT_IMAGE_TAG}"
 COMPOSE_FILE="docker-compose.images.yml"
 MAINTENANCE_FILE="rotate-secret-key.sh"
@@ -22,7 +22,7 @@ this updater never creates a replacement .env from defaults.
 
 Options:
   --latest       Use the latest GHCR image and files from branch main.
-  --tag TAG      Use a specific release tag, for example v0.9.77.
+  --tag TAG      Use a specific release tag, for example v0.9.79.
   -h, --help     Show this help.
 USAGE
 }
@@ -35,7 +35,7 @@ while [ $# -gt 0 ]; do
       ;;
     --tag)
       if [ $# -lt 2 ]; then
-        echo "ERROR: --tag requires a value, for example --tag v0.9.77 or --tag latest." >&2
+        echo "ERROR: --tag requires a value, for example --tag v0.9.79 or --tag latest." >&2
         exit 1
       fi
       IMAGE_TAG="$2"

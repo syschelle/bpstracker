@@ -57,6 +57,28 @@ export interface Measurement {
   grid_power_w?: number | null;
 }
 
+export interface AnnualTariffPeriod {
+  effective_date: string;
+  price_per_kwh: number;
+  monthly_base_fee: number;
+}
+
+export interface AnnualEnergyRow {
+  year: number;
+  consumption_kwh: number;
+  solar_kwh: number;
+  imported_kwh: number;
+  exported_kwh: number;
+  electricity_cost: number;
+  solar_savings: number;
+  price_per_kwh: number;
+  currency_code: CurrencyCode;
+  covered_days: number;
+  pricing_estimated: boolean;
+  finalized: boolean;
+  updated_at?: string | null;
+}
+
 export interface HistoryTotals {
   imported_kwh?: number | null;
   exported_kwh?: number | null;
@@ -75,6 +97,7 @@ export interface UiSettings {
 
 export interface FinanceSettings {
   kwh_price_eur: number;
+  monthly_base_fee_eur: number;
   investment_cost_eur: number;
   battery_analysis_enabled: boolean;
   battery_cost_eur: number;

@@ -2114,3 +2114,22 @@ html[data-theme='dark'] .ortnetz-header-meta.error { color: #f87171; }
 @media (max-width: 720px) {
   .ortnetz-header-widget { grid-column: 1 / -1; width: fit-content; max-width: 100%; justify-self: start; }
 }
+
+/* Annual energy overview */
+.annual-overview { padding: 1.25rem; }
+.annual-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:1.2rem; }
+.annual-heading h2 { margin: 0 0 .4rem; }
+.annual-actions { display:flex; flex-wrap:wrap; gap:.5rem; }
+.annual-actions button { display:inline-flex; align-items:center; gap:.4rem; }
+.annual-table-scroll { width:100%; overflow-x:auto; }
+.annual-table { width:100%; border-collapse:collapse; text-align:left; font-variant-numeric:tabular-nums; min-width:750px; }
+.annual-table th, .annual-table td { padding:.85rem .75rem; border-bottom:1px solid var(--border, #9994); white-space:nowrap; }
+.annual-table thead th { font-weight:650; }
+.annual-overview > .hint { margin-top:1rem; }
+
+.annual-coverage { display:block; font-size:.75rem; opacity:.72; margin-top:.3rem; }
+.annual-tariffs { margin-top:1.75rem; }
+.annual-tariff-form { align-items:end; margin:1rem 0; }
+.annual-tariff-form label { display:flex; flex-direction:column; gap:.3rem; }
+.annual-tariff-form input { max-width:180px; }
+.annual-tariffs td button + button { margin-left:.4rem; }

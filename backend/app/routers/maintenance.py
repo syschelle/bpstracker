@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models import AppSetting, AuditLog, DailyEnergySummary, Measurement, User
+from ..models import AppSetting, AuditLog, AnnualEnergySummary, DailyEnergySummary, Measurement, User
 from ..security import require_admin
 
 router = APIRouter(prefix='/api/maintenance', tags=['maintenance'])
@@ -36,6 +36,7 @@ def reset_values(
 
     deleted_measurements = db.query(Measurement).delete(synchronize_session=False)
     deleted_daily = db.query(DailyEnergySummary).delete(synchronize_session=False)
+    deleted_annual = db.query(AnnualEnergySummary).delete(synchronize_session=False)
 
     # Remove volatile value caches. Keep user/device/setup configuration.
     for key in ('air_sensor_cache', 'simulation_cache'):
@@ -55,7 +56,7 @@ def reset_values(
     db.add(AuditLog(
         actor_user_id=actor.id,
         action='maintenance.reset_values',
-        details={'deleted_measurements': deleted_measurements, 'deleted_daily_summaries': deleted_daily},
+        details={'deleted_measurements': deleted_measurements, 'deleted_daily_summaries': deleted_daily, 'deleted_annual_summaries': deleted_annual},
     ))
     db.commit()
 
@@ -63,5 +64,5 @@ def reset_values(
         ok=True,
         deleted_measurements=deleted_measurements,
         deleted_daily_summaries=deleted_daily,
-        message='All measured values and daily totals have been deleted.',
+        message='All measured values, daily totals and annual summaries have been deleted.',
     )

@@ -1,14 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Activity, Euro, Gauge, Globe2, HelpCircle, History, LogOut, Menu, Moon, Plus, RefreshCcw, Settings, ShieldCheck, Sun, Droplets, Thermometer, Trash2, UserCog, Wind, Zap } from 'lucide-react';
+import { Activity, CalendarDays, Euro, Gauge, Globe2, HelpCircle, History, LogOut, Menu, Moon, Plus, RefreshCcw, Settings, ShieldCheck, Sun, Droplets, Thermometer, Trash2, UserCog, Wind, Zap } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { api, getRuntimeConfig, setToken } from './api';
 import packageJson from '../package.json';
-import type { AirSensorCurrent, AirSensorSettings, CurrencyCode, CurrentValuesApiSettings, Device, DevicePurpose, OrtnetzSettings, OrtnetzStatus, DeviceType, FinanceSettings, KindleDisplaySettings, LoginSecuritySettings, ClientIpDiagnostic, Measurement, HistoryTotals, NotificationSettings, PublicDashboardSettings, RetentionSettings, SimulationSettings, Summary, UiSettings, User } from './types';
+import type { AirSensorCurrent, AirSensorSettings, CurrencyCode, CurrentValuesApiSettings, Device, DevicePurpose, OrtnetzSettings, OrtnetzStatus, DeviceType, FinanceSettings, KindleDisplaySettings, LoginSecuritySettings, ClientIpDiagnostic, Measurement, HistoryTotals, AnnualEnergyRow, AnnualTariffPeriod, NotificationSettings, PublicDashboardSettings, RetentionSettings, SimulationSettings, Summary, UiSettings, User } from './types';
 import { availableLanguages, DEFAULT_LANGUAGE, helpFileForLanguage, isSupportedLanguage, languageMeta, languageOptionLabel, localeForLanguage, nextLanguage, normalizeLanguage, translate } from './i18n';
 import type { Language, TranslationKey } from './i18n';
 
-type Tab = 'dashboard' | 'history' | 'setup' | 'help';
+type Tab = 'dashboard' | 'history' | 'annual' | 'setup' | 'help';
 type Translator = (key: TranslationKey, vars?: Record<string, string | number>) => string;
 type Theme = 'light' | 'dark';
 
@@ -606,6 +606,7 @@ export default function App() {
           <aside className="side-nav" aria-hidden={!menuOpen}>
             <button className={tab === 'dashboard' ? 'active' : ''} onClick={() => goTo('dashboard')}><Activity /> {t('dashboard')}</button>
             <button className={tab === 'history' ? 'active' : ''} onClick={() => goTo('history')}><History /> {t('history')}</button>
+            <button className={tab === 'annual' ? 'active' : ''} onClick={() => goTo('annual')}><CalendarDays /> {t('annualOverview')}</button>
             {isAdmin(user) && <button className={tab === 'setup' ? 'active' : ''} onClick={() => goTo('setup')}><Settings /> {t('setup')}</button>}
             <button className={tab === 'help' ? 'active' : ''} onClick={() => goTo('help')}><HelpCircle /> {t('help')}</button>
             <button onClick={logout}><LogOut /> {t('logout')}</button>
@@ -646,6 +647,7 @@ export default function App() {
             <SimulationBanner />
             {tab === 'dashboard' && <Dashboard />}
             {tab === 'history' && <HistoryView />}
+            {tab === 'annual' && <AnnualView isAdmin={isAdmin(user)} />}
             {tab === 'setup' && isAdmin(user) && <SetupView currentUser={user} onCurrentUserChange={setUser} />}
             {tab === 'help' && <HelpView />}
           </section>
@@ -744,11 +746,103 @@ function tabTitle(tab: Tab, t: Translator): string {
   return {
     dashboard: t('dashboard'),
     history: t('history'),
+    annual: t('annualOverview'),
     setup: t('setup'),
     help: t('help')
   }[tab];
 }
 
+
+function AnnualView({ isAdmin: canRecalculate }: { isAdmin: boolean }) {
+  const { t, language } = useI18n();
+  const [rows, setRows] = useState<AnnualEnergyRow[]>([]);
+  const [tariffs, setTariffs] = useState<AnnualTariffPeriod[]>([]);
+  const [effectiveDate, setEffectiveDate] = useState(`${new Date().getFullYear()}-01-01`);
+  const [rate, setRate] = useState('0.30');
+  const [monthlyFee, setMonthlyFee] = useState('0');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    try { setError(null); const [annualRows, rateHistory] = await Promise.all([api.annualOverview(), api.annualTariffs()]); setRows(annualRows); setTariffs(rateHistory); }
+    catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+  }, []);
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  const fmtEnergy = (n: number) => fmtKwh(n, language);
+  const fmtMoney = (n: number, currency: string) => new Intl.NumberFormat(localeFor(language), { style: 'currency', currency: currency || 'EUR' }).format(n);
+  const recalculate = async (year: number) => {
+    if (!window.confirm(t('annualRecalculateConfirm'))) return;
+    setBusy(true);
+    try { await api.recalculateAnnual(year); await refresh(); }
+    catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+    finally { setBusy(false); }
+  };
+  const addTariff = async () => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate) || !Number.isFinite(Number(rate)) || Number(rate) < 0 || !Number.isFinite(Number(monthlyFee)) || Number(monthlyFee) < 0) {
+      setError(t('annualInvalidTariff')); return;
+    }
+    setBusy(true);
+    try { await api.saveAnnualTariff(effectiveDate, Number(rate), Number(monthlyFee)); await refresh(); }
+    catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+    finally { setBusy(false); }
+  };
+  const removeTariff = async (date: string) => {
+    if (!window.confirm(t('annualDeleteTariffConfirm'))) return;
+    setBusy(true);
+    try { await api.deleteAnnualTariff(date); await refresh(); }
+    catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+    finally { setBusy(false); }
+  };
+  const downloadCsv = async () => {
+    setBusy(true);
+    try {
+      const blob = await api.exportAnnualCsv();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'bpstracker-annual.csv'; a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+    finally { setBusy(false); }
+  };
+  return <section className="annual-overview">
+    <div className="annual-heading"><div><h2>{t('annualOverview')}</h2><p className="hint">{t('annualDescription')}</p></div>
+      <div className="annual-actions"><button onClick={() => void refresh()} disabled={busy}><RefreshCcw size={16}/> {t('annualRefresh')}</button>
+      <button onClick={() => void downloadCsv()} disabled={busy}><History size={16}/> CSV</button></div>
+    </div>
+    {error && <p role="alert" className="error">{error}</p>}
+    <div className="annual-table-scroll"><table className="annual-table"><thead><tr>
+      <th>{t('annualYear')}</th><th>{t('annualConsumption')}</th><th>{t('annualSolar')}</th>
+      <th>{t('annualCost')}</th><th>{t('annualSavings')}</th><th>{t('annualStatus')}</th>{canRecalculate && <th>{t('annualAction')}</th>}
+    </tr></thead><tbody>
+      {rows.map(row => <tr key={row.year}>
+        <td><strong>{row.year}</strong></td><td>{fmtEnergy(row.consumption_kwh)}</td><td>{fmtEnergy(row.solar_kwh)}</td>
+        <td>{fmtMoney(row.electricity_cost, row.currency_code)}</td><td>{fmtMoney(row.solar_savings, row.currency_code)}</td>
+        <td>{row.finalized ? t('annualFinal') : t('annualProvisional')}{row.pricing_estimated ? ` · ${t('annualEstimated')}` : ''}<small className="annual-coverage">{row.covered_days} {t('annualMeasuredDays')}</small></td>
+        {canRecalculate && <td>{row.finalized && <button disabled={busy} onClick={() => void recalculate(row.year)}>{t('annualRecalculate')}</button>}</td>}
+      </tr>)}
+      {!rows.length && <tr><td colSpan={canRecalculate ? 7 : 6}>{t('annualNoData')}</td></tr>}
+    </tbody></table></div>
+    {canRecalculate && <section className="annual-tariffs">
+      <h3>{t('annualTariffs')}</h3>
+      <p className="hint">{t('annualTariffHint')}</p>
+      <div className="annual-actions annual-tariff-form">
+        <label>{t('annualEffectiveDate')}<input type="date" value={effectiveDate} onChange={e => setEffectiveDate(e.target.value)}/></label>
+        <label>{t('annualRate')}<input type="number" min="0" max="10" step="0.0001" value={rate} onChange={e => setRate(e.target.value)}/></label>
+        <label>{t('annualMonthlyBaseFee')}<input type="number" min="0" max="10000" step="0.01" value={monthlyFee} onChange={e => setMonthlyFee(e.target.value)}/></label>
+        <button disabled={busy} onClick={() => void addTariff()}>{t('annualSaveTariff')}</button>
+      </div>
+      <div className="annual-table-scroll"><table className="annual-table"><thead><tr>
+        <th>{t('annualEffectiveDate')}</th><th>{t('annualRate')}</th><th>{t('annualMonthlyBaseFee')}</th><th>{t('annualAction')}</th>
+      </tr></thead><tbody>
+        {tariffs.map(tariff => <tr key={tariff.effective_date}><td>{tariff.effective_date}</td>
+          <td>{tariff.price_per_kwh}</td><td>{tariff.monthly_base_fee}</td>
+          <td><button disabled={busy} onClick={() => {setEffectiveDate(tariff.effective_date);setRate(String(tariff.price_per_kwh));setMonthlyFee(String(tariff.monthly_base_fee));}}>{t('annualEditTariff')}</button>
+          <button disabled={busy} onClick={() => void removeTariff(tariff.effective_date)}>{t('annualDeleteTariff')}</button></td></tr>)}
+      </tbody></table></div>
+    </section>}
+    <p className="hint">{t('annualPriceNote')}</p><p className="hint">{t('annualCoverageNote')}</p>
+  </section>;
+}
 
 function HelpView() {
   const { language, t } = useI18n();
@@ -1948,7 +2042,7 @@ function UserCredentialsPanel({ currentUser, onCurrentUserChange }: { currentUse
 
 function FinanceSettingsPanel() {
   const { t } = useI18n();
-  const [settings, setSettings] = useState<FinanceSettings>({ kwh_price_eur: 0.3, investment_cost_eur: 0, battery_analysis_enabled: false, battery_cost_eur: 0, battery_capacity_kwh: 0, battery_roundtrip_efficiency: 0.85, currency_code: 'EUR' });
+  const [settings, setSettings] = useState<FinanceSettings>({ kwh_price_eur: 0.3, monthly_base_fee_eur: 0, investment_cost_eur: 0, battery_analysis_enabled: false, battery_cost_eur: 0, battery_capacity_kwh: 0, battery_roundtrip_efficiency: 0.85, currency_code: 'EUR' });
   const [message, setMessage] = useState<string | null>(null);
 
   async function load() {
@@ -1961,6 +2055,7 @@ function FinanceSettingsPanel() {
     setMessage(null);
     const saved = await api.updateFinanceSettings({
       kwh_price_eur: Number(settings.kwh_price_eur) || 0,
+      monthly_base_fee_eur: Number(settings.monthly_base_fee_eur) || 0,
       investment_cost_eur: Number(settings.investment_cost_eur) || 0,
       battery_analysis_enabled: Boolean(settings.battery_analysis_enabled),
       battery_cost_eur: Number(settings.battery_cost_eur) || 0,
@@ -1986,6 +2081,7 @@ function FinanceSettingsPanel() {
           </select>
         </label>
         <label>{t('kwhPrice')} ({currencySymbol(settings.currency_code)}/kWh)<input type="number" min={0} step="0.0001" value={settings.kwh_price_eur} onChange={e => setSettings({ ...settings, kwh_price_eur: Number(e.target.value) })} placeholder="0,30" /></label>
+        <label>{t('annualMonthlyBaseFee')} ({currencySymbol(settings.currency_code)}/{t('annualMonth')})<input type="number" min={0} step="0.01" value={settings.monthly_base_fee_eur || 0} onChange={e => setSettings({ ...settings, monthly_base_fee_eur: Number(e.target.value) })} /></label>
         <label>{t('investmentCost')} ({currencySymbol(settings.currency_code)})<input type="number" min={0} step="0.01" value={settings.investment_cost_eur} onChange={e => setSettings({ ...settings, investment_cost_eur: Number(e.target.value) })} placeholder="600" /></label>
         <label className="check"><input type="checkbox" checked={Boolean(settings.battery_analysis_enabled)} onChange={e => setSettings({ ...settings, battery_analysis_enabled: e.target.checked })} /> {t('enableBatteryAnalysis')}</label>
         <label>{t('batteryCost')} ({currencySymbol(settings.currency_code)})<input type="number" min={0} step="0.01" value={settings.battery_cost_eur ?? 0} onChange={e => setSettings({ ...settings, battery_cost_eur: Number(e.target.value) })} placeholder="1200" /></label>

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy.orm import Session
 
@@ -11,12 +12,14 @@ from .database import SessionLocal
 from .models import Device, DeviceStatus, DeviceType, Measurement, utcnow
 from .ortnetz import send_ortnetz_measurement
 from .energy_retention import cleanup_old_raw_measurements, ensure_completed_daily_summaries
+from .annual_energy import close_previous_years
 from .routers.settings import (
     AIR_SENSOR_SUCCESS_POLL_SECONDS,
     fetch_air_sensor_current,
     get_air_sensor_settings_from_db,
     get_raw_retention_hours_override,
     get_retention_settings_from_db,
+    get_ui_settings_from_db,
 )
 from .security import decrypt_secret
 from .shelly import ShellyClient, ShellyCredentials, ShellyDeviceConfig, ShellyClientError, detected_device_type
@@ -36,6 +39,7 @@ class Poller:
         self._last_poll: dict[int, datetime] = {}
         self._last_air_sensor_poll: datetime | None = None
         self._last_maintenance: datetime | None = None
+        self._last_year_end_year: int | None = None
         self._last_ortnetz: datetime | None = None
         self._ortnetz_task: asyncio.Task | None = None
 
@@ -101,13 +105,30 @@ class Poller:
 
     async def run_maintenance_if_due(self) -> None:
         now = datetime.now(timezone.utc)
+        # In addition to regular maintenance, capture 31 Dec close to midnight.
+        year_end = False
+        local_year = now.year
+        # Trigger the December 31 pre-close using the UI timezone, while energy
+        # counters themselves retain their established UTC daily boundaries.
+        if now.month in (12, 1) and now.day in (31, 1) and now.hour >= 20:
+            with SessionLocal() as db:
+                try:
+                    local_now = now.astimezone(ZoneInfo(get_ui_settings_from_db(db).timezone))
+                    local_year = local_now.year
+                    year_end = (local_now.month == 12 and local_now.day == 31
+                                and local_now.hour == 23 and local_now.minute >= 59)
+                except (ZoneInfoNotFoundError, ValueError):
+                    year_end = now.month == 12 and now.day == 31 and now.hour == 23 and now.minute >= 59
         # Also finalize yesterday promptly after a UTC day rollover. Doing all
         # database maintenance off the event loop keeps /health and login live.
         if (self._last_maintenance is not None
                 and self._last_maintenance.date() == now.date()
-                and now - self._last_maintenance < timedelta(hours=1)):
+                and now - self._last_maintenance < timedelta(hours=1)
+                and not (year_end and self._last_year_end_year != local_year)):
             return
         self._last_maintenance = now
+        if year_end:
+            self._last_year_end_year = local_year
         await asyncio.to_thread(self._run_maintenance_sync, now)
 
     @staticmethod
@@ -122,6 +143,7 @@ class Poller:
                     now,
                     raw_retention_hours=get_raw_retention_hours_override(),
                 )
+                close_previous_years(db, now)
             except Exception:  # noqa: BLE001
                 db.rollback()
 
